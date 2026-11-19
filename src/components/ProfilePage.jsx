@@ -28,8 +28,10 @@ function Tile({ movie, onOpen }) {
 
 const byNewest = (a, b) => new Date(b.created_at) - new Date(a.created_at);
 
-export default function ProfilePage({ person, isMe, meId, movies, onBack, onOpenTitle, onOpenSettings }) {
+export default function ProfilePage({ person, isMe, meId, movies, onBack, onOpenTitle, onOpenSettings, renderCard, onViewList }) {
   const [tab, setTab] = useState('added');
+  const [layout, setLayout] = useState(() => { try { return localStorage.getItem('profileLayout') || 'cards'; } catch { return 'cards'; } });
+  const pickLayout = (v) => { setLayout(v); try { localStorage.setItem('profileLayout', v); } catch { /* ignore */ } };
   const [viewing, setViewing] = useState(false);
 
   const added = useMemo(
@@ -50,7 +52,7 @@ export default function ProfilePage({ person, isMe, meId, movies, onBack, onOpen
   const list = tab === 'added' ? added : wants;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 pb-20 pt-[max(1rem,env(safe-area-inset-top))]">
+    <div className="mx-auto max-w-5xl space-y-6 px-4 pb-20 pt-[max(1rem,env(safe-area-inset-top))]">
       <header className="flex items-center justify-between pt-2">
         <button onClick={onBack} aria-label="Back to the list" className="btn btn-ghost !h-11 !w-11 !px-0"><ArrowLeft size={18} /></button>
         {isMe && <button onClick={onOpenSettings} className="btn btn-ghost !py-2.5"><Settings size={16} /> Edit profile</button>}
@@ -81,6 +83,10 @@ export default function ProfilePage({ person, isMe, meId, movies, onBack, onOpen
         ))}
       </section>
 
+      <button onClick={() => onViewList(person.id)} className="btn btn-primary w-full !py-3.5">
+        {isMe ? 'See my titles on the list' : `Watch from ${person.name}'s list`}
+      </button>
+
       <div className="grid grid-cols-2 rounded-full bg-plum p-1" role="tablist">
         {[['added', `Added (${added.length})`], ['wants', `Wants (${wants.length})`]].map(([v, label]) => (
           <button
@@ -90,7 +96,25 @@ export default function ProfilePage({ person, isMe, meId, movies, onBack, onOpen
         ))}
       </div>
 
-      {list.length ? (
+      {list.length > 0 && (
+        <div className="flex items-center justify-end gap-2 text-xs text-mist">
+          <span>View</span>
+          <div className="flex rounded-full bg-plum p-1" role="group" aria-label="Layout">
+            {[['cards', 'Cards'], ['posters', 'Posters']].map(([v, label]) => (
+              <button
+                key={v} onClick={() => pickLayout(v)} aria-pressed={layout === v}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${layout === v ? 'bg-velvet text-blush' : 'text-mist'}`}
+              >{label}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {list.length && layout === 'cards' ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+          {list.map((m) => <div key={m.id}>{renderCard(m, { hideAdder: tab === 'added' })}</div>)}
+        </div>
+      ) : list.length ? (
         <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
           {list.map((m) => <Tile key={m.id} movie={m} onOpen={onOpenTitle} />)}
         </ul>

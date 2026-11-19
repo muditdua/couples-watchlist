@@ -1,5 +1,6 @@
 import { Heart, Search, X } from 'lucide-react';
 import SortMenu from './SortMenu';
+import { Avatar } from './Person';
 import { FEATURES } from '../config';
 
 const STATUS = [
@@ -12,7 +13,7 @@ const TYPES = [['all', 'Everything', 'All'], ['movie', 'Movies', 'Movies'], ['tv
 
 export default function Filters({
   query, setQuery, status, setStatus, type, setType, genre, setGenre, genres, sort, setSort,
-  bothOnly, setBothOnly, bothCount, onMine, setOnMine, hasMine,
+  bothOnly, setBothOnly, bothCount, onMine, setOnMine, hasMine, people = [], owner, setOwner, ownerCounts = {},
 }) {
   return (
     <div className="space-y-3">
@@ -54,6 +55,24 @@ export default function Filters({
         </div>
         <div className="sm:ml-auto"><SortMenu value={sort} onChange={setSort} /></div>
       </div>
+
+      {people.length > 1 && (
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Whose list">
+          <button
+            onClick={() => setOwner(null)} aria-pressed={!owner}
+            className={`shrink-0 rounded-full border px-4 py-2 text-sm transition ${!owner ? 'border-blush bg-blush/10 text-blush' : 'border-velvet text-mist'}`}
+          >Everyone</button>
+          {people.map((p) => (
+            <button
+              key={p.id} onClick={() => setOwner(owner === p.id ? null : p.id)} aria-pressed={owner === p.id}
+              className={`flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-4 text-sm transition ${owner === p.id ? 'border-blush bg-blush/10 text-blush' : 'border-velvet text-mist'}`}
+            >
+              <Avatar person={p} size={24} />
+              <span>{p.name}'s list ({ownerCounts[p.id] ?? 0})</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
         {(bothCount > 0 || bothOnly) && (

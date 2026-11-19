@@ -97,6 +97,12 @@ export default function App() {
   );
 }
 
+const inStatus = (m, status) => {
+  if (status === 'all') return true;
+  if (status === 'watched') return m.watched;
+  if (status === 'watching') return isWatching(m);
+  return !m.watched && !isWatching(m);
+};
 const loadMyServices = () => {
   try { return JSON.parse(localStorage.getItem('myServices') || '[]'); } catch { return []; }
 };
@@ -139,6 +145,7 @@ function Watchlist({ user, onSignOut }) {
   const [toasts, setToasts] = useState([]);
   const pending = useRef(new Map());
   const [bothOnly, setBothOnly] = useState(false);
+  const [owner, setOwner] = useState(null); // show only one person's titles ("Naina's list")
   const [onMine, setOnMine] = useState(false);
   const [query, setQuery] = useState('');
   const [detailId, setDetailId] = useState(null);
@@ -291,14 +298,9 @@ function Watchlist({ user, onSignOut }) {
       const d = providersMap[`${m.media_type}-${m.tmdb_id}`];
       return Boolean(d) && [...d.stream, ...d.free].some((p) => mineSet.has(p.id));
     };
-    const inStatus = (m) => {
-      if (status === 'all') return true;
-      if (status === 'watched') return m.watched;
-      if (status === 'watching') return isWatching(m);
-      return !m.watched && !isWatching(m);
-    };
     const list = movies.filter((m) =>
-      inStatus(m) &&
+      inStatus(m, status) &&
+      (!owner || personOf(m)?.id === owner) &&
       (type === 'all' || m.media_type === type) &&
       (genre === 'all' || m.genres.includes(genre)) &&
       (!services.size || onService(m)) &&
@@ -316,7 +318,17 @@ function Watchlist({ user, onSignOut }) {
       watched: (a, b) => new Date(b.watched_at || 0) - new Date(a.watched_at || 0),
     }[sort];
     return [...list].sort(by);
-  }, [movies, query, status, type, genre, sort, services, providersMap, bothOnly, onMine, mineSet]);
+  }, [movies, query, status, type, genre, sort, services, providersMap, bothOnly, onMine, mineSet, owner, profiles.byId, profiles.byName]);
+
+  // How many titles each person has in the current tab, shown on the "whose list" chips
+  const ownerCounts = useMemo(() => {
+    const n = {};
+    movies.filter((m) => inStatus(m, status)).forEach((m) => {
+      const id = personOf(m)?.id;
+      if (id) n[id] = (n[id] || 0) + 1;
+    });
+    return n;
+  }, [movies, status, profiles.byId, profiles.byName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const watching = movies.filter(isWatching).length;
   const toWatch = movies.filter((m) => !m.watched && !isWatching(m)).length;
@@ -325,7 +337,23 @@ function Watchlist({ user, onSignOut }) {
   ).length;
 
   const actions = { add, patch, toggleWatched: toggleWatchedUndo, toggleLike, setWatchedDate, toggleEpisode, markSeason, addNote, removeNote };
-  const filtered = Boolean(query || services.size || bothOnly || onMine || genre !== 'all' || type !== 'all');
+  const filtered = Boolean(query || owner || services.size || bothOnly || onMine || genre !== 'all' || type !== 'all');
+  const ownerName = people.find((p) => p.id === owner)?.name;
+
+  // From a profile page: jump to the list showing only that person's titles still to watch
+  const viewTheirList = (id) => {
+    listScroll.current = 0; // land at the top of their list
+    setOwner(id); setStatus('to-watch'); setQuery(''); setGenre('all'); setType('all'); setBothOnly(false); setOnMine(false);
+    setServices(new Set());
+    window.history.back();
+  };
+  const renderCard = (m, { hideAdder = false } = {}) => (
+    <MovieCard
+      movie={m} meId={who.id} addedBy={hideAdder ? null : personOf(m)} mine={mineSet}
+      onToggle={toggleWatchedUndo} onLike={toggleLike} onRemove={requestRemove}
+      onOpen={(x) => setDetailId(x.id)} onOpenProfile={openProfile}
+    />
+  );
   const existingKeys = new Set(movies.map((m) => `${m.media_type}-${m.tmdb_id}`));
   const profilePerson = people.find((p) => p.id === profileId) ?? mePerson;
 
@@ -350,6 +378,7 @@ function Watchlist({ user, onSignOut }) {
       <ProfilePage
         person={profilePerson} isMe={profilePerson.id === user.id} meId={user.id} movies={movies}
         onBack={() => window.history.back()} onOpenTitle={(m) => setDetailId(m.id)} onOpenSettings={openSettings}
+        renderCard={renderCard} onViewList={viewTheirList}
       />
     );
   } else {
@@ -365,7 +394,7 @@ function Watchlist({ user, onSignOut }) {
           </p>
         )}
         <NextNight movies={movies} onOpen={(m) => setDetailId(m.id)} />
-        <Filters {...{ query, setQuery, status, setStatus, type, setType, genre, setGenre, genres, sort, setSort, bothOnly, setBothOnly, bothCount, onMine, setOnMine }} hasMine={mineSet.size > 0} />
+        <Filters {...{ query, setQuery, status, setStatus, type, setType, genre, setGenre, genres, sort, setSort, bothOnly, setBothOnly, bothCount, onMine, setOnMine, people, owner, setOwner, ownerCounts }} hasMine={mineSet.size > 0} />
         <ServiceChips providersMap={providersMap} selected={services} onToggle={toggleService} onClear={() => setServices(new Set())} />
         {error && <p className="rounded-xl bg-red-950/60 p-3 text-sm text-red-200">Couldn't sync: {error}</p>}
 
@@ -384,7 +413,7 @@ function Watchlist({ user, onSignOut }) {
         ) : (
           <div className="py-16 text-center">
             <p className="font-display text-2xl">
-              {query ? `No matches for "${query}"` : movies.length ? 'Nothing matches those filters' : 'Your list is empty'}
+              {query ? `No matches for "${query}"` : ownerName && movies.length ? `Nothing on ${ownerName}'s list matches` : movies.length ? 'Nothing matches those filters' : 'Your list is empty'}
             </p>
             <p className="mt-2 text-mist">
               {query ? 'Try another spelling, or check the other tabs.'
