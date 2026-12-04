@@ -1,5 +1,4 @@
-const PRIMARY = import.meta.env.VITE_GEMINI_MODEL || 'gemini-2.5-flash';
-// Tried in order if the first model is busy (duplicates are removed)
+const PRIMARY = import.meta.env.VITE_GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const MODELS = [...new Set([PRIMARY, 'gemini-flash-latest', 'gemini-flash-lite-latest'])];
 
 export const geminiEnabled = true;
