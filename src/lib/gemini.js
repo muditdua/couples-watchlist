@@ -1,10 +1,8 @@
-const KEY = import.meta.env.VITE_GEMINI_API_KEY;
-const PRIMARY = import.meta.env.VITE_GEMINI_MODEL || 'gemini-3.8-flash';
-const urlFor = (model) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+const PRIMARY = import.meta.env.VITE_GEMINI_MODEL || 'gemini-2.5-flash';
 // Tried in order if the first model is busy (duplicates are removed)
 const MODELS = [...new Set([PRIMARY, 'gemini-flash-latest', 'gemini-flash-lite-latest'])];
 
-export const geminiEnabled = Boolean(KEY);
+export const geminiEnabled = true;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const BUSY = new Set([429, 500, 502, 503, 504]);
@@ -16,10 +14,10 @@ async function callModel(model, body) {
     const timer = setTimeout(() => ctrl.abort(), 10000);
     let res;
     try {
-      res = await fetch(urlFor(model), {
+      res = await fetch('/api/gemini', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY },
-        body: JSON.stringify(body),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, body }),
         signal: ctrl.signal,
       });
     } catch (e) {
